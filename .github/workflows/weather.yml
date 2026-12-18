@@ -8,6 +8,9 @@ on:
   push:
     branches: [ main ]  # 代码推送时自动运行（用于测试）
 
+permissions:
+  contents: write
+
 jobs:
   send-weather:
     runs-on: ubuntu-latest
@@ -50,3 +53,21 @@ jobs:
         if: always()
         run: |
           echo "执行完成于: $(TZ='Asia/Shanghai' date '+%Y-%m-%d %H:%M:%S %Z')"
+
+      # 6. 保活：每 30 天提交一次时间戳，避免 GitHub 因仓库 60 天无活动自动停用定时工作流
+      - name: Keep scheduled workflow active
+        if: always()
+        run: |
+          FILE=.github/last-activity.txt
+          NOW=$(date +%s)
+          LAST=$(cat "$FILE" 2>/dev/null || echo 0)
+          case "$LAST" in ''|*[!0-9]*) LAST=0 ;; esac
+          if [ $((NOW - LAST)) -ge 2592000 ]; then
+            mkdir -p .github
+            echo "$NOW" > "$FILE"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add "$FILE"
+            git commit -m "chore: keep scheduled workflow active"
+            git push
+          fi
